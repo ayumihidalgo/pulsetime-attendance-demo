@@ -69,7 +69,10 @@ export async function fetchVisitors(): Promise<PublicVisitor[]> {
         .order("last_action_at", { ascending: false })
         .limit(50);
 
-    if (error || !data) return readLocalVisitors();
+    if (error || !data) {
+        console.error("[visitorBoard] fetchVisitors failed:", error);
+        return readLocalVisitors();
+    }
 
     const mapped: PublicVisitor[] = data.map((row) => ({
         id: row.id,
@@ -92,9 +95,12 @@ export async function upsertVisitorStatus(visitor: PublicVisitor): Promise<void>
     writeLocalVisitors(next);
 
     const sb = getSupabaseBoardClient();
-    if (!sb) return;
+    if (!sb) {
+        console.warn("[visitorBoard] Supabase env vars missing; saved locally only.");
+        return;
+    }
 
-    await sb.from("demo_visitors").upsert(
+    const { error } = await sb.from("demo_visitors").upsert(
         {
             id: visitor.id,
             handle: visitor.handle,
@@ -106,4 +112,8 @@ export async function upsertVisitorStatus(visitor: PublicVisitor): Promise<void>
         },
         { onConflict: "handle" }
     );
+
+    if (error) {
+        console.error("[visitorBoard] upsertVisitorStatus failed:", error);
+    }
 }
